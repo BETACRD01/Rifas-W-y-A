@@ -1,0 +1,51 @@
+name: Backend
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_DB: rifas_wya
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      APP_ENV: test
+      PGHOST: 127.0.0.1
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: rifas_wya
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Preparar herramientas y secretos efímeros de CI
+        run: |
+          python -m pip install uv
+          python - <<'PYCI'
+          import os, secrets
+          with open(os.environ['GITHUB_ENV'], 'a') as file:
+              for name in ('DJANGO_SECRET_KEY', 'JWT_SIGNING_KEY'):
+                  file.write(name + '=' + secrets.token_urlsafe(64) + '\n')
+          PYCI
+      - run: uv sync --locked
+      - run: uv run ruff check .
+      - run: uv run ruff format --check .
+      - run: uv run python manage.py check
+      - run: uv run python manage.py migrate --noinput
+      - run: uv run python manage.py makemigrations --check --dry-run
+      - run: uv run pytest -q
+      - run: uv run python manage.py spectacular --file /tmp/openapi.yaml --validate --fail-on-warn

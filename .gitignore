@@ -1,0 +1,26 @@
+# Secretos y configuración local: mantener fuera del repositorio
+.env
+.env.*
+*.p12
+*.pfx
+*.pem
+*.key
+secrets/
+private/
+# Datos, archivos y entornos de ejecución futuros
+.venv/
+__pycache__/
+*.py[cod]
+*.sqlite3
+media/
+staticfiles/
+node_modules/
+dist/
+.coverage
+htmlcov/
+.pytest_cache/
+.DS_Store
+
+.ruff_cache/
+*.egg-info/
+celerybeat-schedule*

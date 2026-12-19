@@ -1,0 +1,29 @@
+[project]
+name = "rifas-wya-api"
+version = "0.1.0"
+description = "API Django y núcleo de facturación en simulación para Rifas W y A"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+  "Django>=5.2.8,<5.3",
+  "djangorestframework>=3.16,<3.17",
+  "djangorestframework-simplejwt>=5.5,<5.6",
+  "drf-spectacular>=0.28,<0.30",
+  "psycopg[binary]>=3.2,<3.4",
+  "celery[redis]>=5.5,<5.7",
+  "django-axes>=8,<9",
+]
+
+[dependency-groups]
+dev = ["pytest>=8,<10", "pytest-django>=4.11,<5", "ruff>=0.11,<1"]
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "F", "I"]
+ignore = ["E501"]
