@@ -22,10 +22,13 @@ django.setup()
 
 
 BASE = "http://127.0.0.1:8017/api/v1"
+PLATFORM_ID = None
 
 
 def request(method, path, data=None, token=None, key=None):
     headers = {"Content-Type": "application/json"}
+    if PLATFORM_ID:
+        headers["X-Platform-ID"] = PLATFORM_ID
     if token:
         headers["Authorization"] = f"Bearer {token}"
     if key:
@@ -41,11 +44,12 @@ def request(method, path, data=None, token=None, key=None):
 
 
 def main():
+    global PLATFORM_ID
     from django.contrib.auth import get_user_model
     from django.core.management import call_command
 
-    from billing.models import Series
     from outbox.models import Event
+    from platforms.models import Platform
 
     with socket.socket() as probe:
         try:
@@ -56,7 +60,10 @@ def main():
             ) from exc
     username = f"smoke-{uuid.uuid4().hex[:12]}"
     password = secrets.token_urlsafe(24)
-    call_command("bootstrap_simulation", username=username, enable_issue=True, verbosity=0)
+    call_command(
+        "bootstrap_simulation", username=username, platform=username, enable_issue=True, verbosity=0
+    )
+    PLATFORM_ID = str(Platform.objects.get(code=username).pk)
     user = get_user_model().objects.get(username=username)
     user.set_password(password)
     user.save(update_fields=["password"])
@@ -105,10 +112,11 @@ def main():
                 raise RuntimeError("No arrancó el servidor HTTP local.")
             assert status == 200
             token = login["access"]
-            series = Series.objects.get(environment="SIMULATION", establishment="001", point="001")
+            _, catalog = request("GET", "/billing/series/", token=token)
+            series_id = catalog["results"][0]["id"]
             body = {
                 "origin_reference": username,
-                "series_id": series.pk,
+                "series_id": series_id,
                 "currency": "USD",
                 "buyer": {
                     "identification_type": "TEST",

@@ -9,6 +9,7 @@ from rest_framework.exceptions import ValidationError
 from audit.models import AuditEvent
 from common.exceptions import Conflict, NotConfigured
 from outbox.models import Event
+from platforms.access import authorize_platform, issuers_for, scoped_document
 
 from .calculations import calculate
 from .models import Document, IdempotencyRecord, Series
@@ -20,9 +21,10 @@ def audit(actor, document, action, request_id="", **metadata):
     )
 
 
-def lock_actor(actor):
-    # Primer escalón conservador: serializar mutaciones por actor evita carreras de idempotencia.
-    get_user_model().objects.select_for_update().get(pk=actor.pk)
+def lock_scope(actor, platform_id, permission):
+    # Orden de bloqueos estable: usuario → plataforma → membresía → documento → serie.
+    current_actor = get_user_model().objects.select_for_update().get(pk=actor.pk)
+    return authorize_platform(current_actor, platform_id, permission, lock=True)
 
 
 def key_value(key):
@@ -40,35 +42,47 @@ def fingerprint(data):
     return hashlib.sha256(payload.encode()).hexdigest()
 
 
-def replay(actor, operation, key, digest):
+def replay(platform, operation, key, digest):
     record = (
-        IdempotencyRecord.objects.filter(actor=actor, operation=operation, key=key)
+        IdempotencyRecord.objects.filter(platform=platform, operation=operation, key=key)
         .select_related("document")
         .first()
     )
-    if record and record.payload_hash != digest:
-        raise Conflict("La clave de idempotencia ya se utilizó con otro contenido.")
-    return record.document if record else None
+    if record:
+        document = scoped_document(platform, record.document_id)
+        if record.payload_hash != digest:
+            raise Conflict("La clave de idempotencia ya se utilizó con otro contenido.")
+        return document
+    return None
 
 
-def remember(actor, operation, key, digest, document):
+def remember(actor, platform, operation, key, digest, document):
     IdempotencyRecord.objects.create(
-        actor=actor, operation=operation, key=key, payload_hash=digest, document=document
+        actor=actor,
+        platform=platform,
+        operation=operation,
+        key=key,
+        payload_hash=digest,
+        document=document,
     )
 
 
 @transaction.atomic
-def create_draft(actor, data, key, request_id=""):
+def create_draft(actor, data, key, request_id="", *, platform_id):
     key = key_value(key)
     digest = fingerprint(data)
-    lock_actor(actor)
-    previous = replay(actor, "create", key, digest)
+    platform = lock_scope(actor, platform_id, "create_document")
+    previous = replay(platform, "create", key, digest)
     if previous:
         return previous, False
     try:
-        series = Series.objects.select_related("issuer").get(pk=data["series_id"])
+        series = Series.objects.select_related("issuer").get(
+            pk=data["series_id"], issuer_id__in=issuers_for(platform).values("pk")
+        )
     except Series.DoesNotExist as exc:
-        raise ValidationError({"series_id": "Serie no configurada."}) from exc
+        from django.http import Http404
+
+        raise Http404("Serie no disponible para la plataforma.") from exc
     issuer = series.issuer
     if series.environment != issuer.environment or series.document_type != "01":
         raise ValidationError({"series_id": "Serie y emisor incompatibles."})
@@ -78,6 +92,7 @@ def create_draft(actor, data, key, request_id=""):
     try:
         with transaction.atomic():
             document = Document.objects.create(
+                platform=platform,
                 creator=actor,
                 issuer=issuer,
                 series=series,
@@ -96,7 +111,7 @@ def create_draft(actor, data, key, request_id=""):
             )
     except IntegrityError as exc:
         raise Conflict("Ya existe un comprobante para esa referencia de origen.") from exc
-    remember(actor, "create", key, digest, document)
+    remember(actor, platform, "create", key, digest, document)
     audit(actor, document, "billing.draft_created", request_id)
     return document, True
 
@@ -107,9 +122,9 @@ def require_version(document, expected):
 
 
 @transaction.atomic
-def replace_draft(actor, document_id, data, request_id=""):
-    lock_actor(actor)
-    document = Document.objects.select_for_update().get(pk=document_id)
+def replace_draft(actor, document_id, data, request_id="", *, platform_id):
+    platform = lock_scope(actor, platform_id, "edit_document")
+    document = scoped_document(platform, document_id, lock=True)
     require_version(document, data["version"])
     if document.stage != Document.Stage.DRAFT:
         raise Conflict("Solo se pueden editar borradores sin validar ni numerar.")
@@ -124,9 +139,9 @@ def replace_draft(actor, document_id, data, request_id=""):
 
 
 @transaction.atomic
-def validate_draft(actor, document_id, version, request_id=""):
-    lock_actor(actor)
-    document = Document.objects.select_for_update().get(pk=document_id)
+def validate_draft(actor, document_id, version, request_id="", *, platform_id):
+    platform = lock_scope(actor, platform_id, "validate_document")
+    document = scoped_document(platform, document_id, lock=True)
     require_version(document, version)
     if document.stage != Document.Stage.DRAFT:
         raise Conflict("El comprobante no es un borrador editable.")
@@ -138,17 +153,17 @@ def validate_draft(actor, document_id, version, request_id=""):
 
 
 @transaction.atomic
-def issue_simulation(actor, document_id, version, key, request_id=""):
+def issue_simulation(actor, document_id, version, key, request_id="", *, platform_id):
     key = key_value(key)
     operation = f"issue:{document_id}"
     digest = fingerprint({"version": version})
-    lock_actor(actor)
-    previous = replay(actor, operation, key, digest)
+    platform = lock_scope(actor, platform_id, "issue_document")
+    previous = replay(platform, operation, key, digest)
     if previous:
         return previous
-    document = Document.objects.select_for_update().get(pk=document_id)
+    document = scoped_document(platform, document_id, lock=True)
     if document.stage in {Document.Stage.QUEUED, Document.Stage.SIMULATED}:
-        remember(actor, operation, key, digest, document)
+        remember(actor, platform, operation, key, digest, document)
         return document
     require_version(document, version)
     if document.stage != Document.Stage.VALIDATED:
@@ -170,7 +185,7 @@ def issue_simulation(actor, document_id, version, key, request_id=""):
     document.version += 1
     document.save(update_fields=["sequence", "stage", "version", "updated_at"])
     event = Event.objects.create(document=document)
-    remember(actor, operation, key, digest, document)
+    remember(actor, platform, operation, key, digest, document)
     audit(actor, document, "billing.simulation_requested", request_id, sequence=document.sequence)
     # La respuesta depende del commit local. El evento sobrevive a cualquier caída del broker.
     from outbox.tasks import publish_event

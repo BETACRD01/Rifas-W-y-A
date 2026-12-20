@@ -39,6 +39,7 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "axes",
     "accounts",
+    "platforms",
     "audit",
     "billing",
     "outbox",
@@ -115,8 +116,8 @@ SIMPLE_JWT = {
     "SIGNING_KEY": JWT_SIGNING_KEY,
 }
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Rifas W y A — API inicial",
-    "VERSION": "0.1.0",
+    "TITLE": "Servicio independiente de facturación",
+    "VERSION": "0.2.0",
     "DESCRIPTION": "Núcleo de facturación en SIMULACIÓN. Sin emisión real SRI, XML firmado ni RIDE tributario.",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],

@@ -1,57 +1,60 @@
-# Estado de implementación — 0.1.0
+# Estado de implementación — 0.2.0
 
-Referencia actual del proyecto. Sustituye las afirmaciones «sin implementación» del plan original en documentos 01–10, que se conservan para trazabilidad. El usuario autorizó iniciar el backend después de recibir la planificación.
+La referencia de arquitectura vigente es [servicio independiente de facturación](12-servicio-facturacion-independiente.md). Sustituye el supuesto del plan original de un solo emisor y un backend compartido con rifas. El usuario confirmó que cada plataforma podrá tener un RUC diferente.
 
-## Resultado
+## Disponible
 
-Base ejecutable local con Django 5.2.20, DRF 3.16.1, Python 3.13, PostgreSQL 17, Celery 5.6.3 y Redis. Dependencias resueltas en `backend/uv.lock`. Todas las funciones fiscales disponibles se limitan a **simulación**, sin valor tributario ni comunicación SRI. Se impide arrancar con ambiente productivo.
+Servicio Django/DRF independiente con PostgreSQL, Celery y Redis. No importa modelos de rifas, pagos ni compras. Estas aplicaciones lo consumirán por API desde sus propios backends. Dependencias fijadas en `backend/uv.lock`.
 
-## Funciones disponibles
-
-| Área | Implementado | Límite actual |
+| Área | Implementación actual | Límite |
 | --- | --- | --- |
-| Identidad | Usuario UUID, JWT, renovación con rotación/blacklist y cierre de refresh propio | Access ya emitido puede durar hasta cinco minutos; MFA aún pendiente |
-| Acceso | Permisos explícitos por operación; bloqueo de fallos persistente con Axes | Sin participantes/compra, los listados son solo para finanzas autorizadas |
-| Configuración | Emisor único, series y categorías; bootstrap sintético que no reinicia numeración | Lectura por API; sin cambios de configuración desde una API administrativa |
-| Borradores | Comprador, líneas, Decimal, descuento por línea, impuestos desde catálogo | Identificación validada por formato básico; reglas tributarias completas pendientes |
-| Consistencia | Idempotencia por actor/operación/clave y referencia de origen global única | Mutaciones serializadas por actor como primera política conservadora |
-| Edición | Versión requerida; reemplazo completo de comprador y líneas antes de validar | Después de validar no hay edición; correcciones fiscales futuras requieren diseño |
-| Numeración | Serie bloqueada en transacción, unicidad en base, no reciclaje | Numeración exclusivamente de simulación |
-| Tareas | Evento persistente junto a numeración, despacho recuperable, worker idempotente | Solo efectos locales; recuperación SOAP y estados reales aún pendientes |
-| Auditoría | Creación, modificación, validación, solicitud y finalización de simulación | Sin API de edición/borrado; auditoría de operaciones denegadas y protección a nivel BD pendientes |
-| Documentación | OpenAPI generado y validado, ejemplos, scripts de desarrollo | El contrato preliminar del plan incluye operaciones todavía no disponibles |
-| CI | Plantilla inactiva de pruebas con PostgreSQL en `infra/ci/backend.yml` | GitHub rechazó crear workflows: conexión OAuth sin permiso `workflow`; CI remoto no ejecutado |
+| Integraciones | Plataformas, membresías activas y permisos de operación por plataforma | Alta y concesiones por canal técnico local; sin panel administrativo |
+| Emisores | Varios RUC únicos y concesiones explícitas plataforma/emisor | Configuración tributaria y certificados reales pendientes |
+| Identidad | Usuarios propios del servicio, JWT, rotación/blacklist y bloqueo de intentos | Sin OAuth client_credentials ni MFA todavía |
+| Aislamiento | Contexto `X-Platform-ID`, filtro de documentos/emisores/series, comprobación en API y servicios | Base compartida; no hay aislamiento físico ni RLS PostgreSQL |
+| Borradores | Comprador, líneas, Decimal, descuentos, tributos desde catálogo y fotografías de datos | Validación fiscal completa pendiente; solo reglas de simulación |
+| Idempotencia | Plataforma/operación/clave; reintentos entre cuentas autorizadas de la misma plataforma | Conservación/operación productiva por definir |
+| Origen externo | Unicidad por plataforma/emisor/ambiente/tipo/referencia | No hay FK a compras de ninguna plataforma |
+| Numeración | Secuencial bajo bloqueo de la serie del emisor; unicidad PostgreSQL | Solo numeración simulada; una serie compartida conserva un contador común |
+| Tareas | Evento persistente, despacho recuperable, procesamiento idempotente y auditoría | Solo efectos locales simulados; sin llamadas SRI |
+| Migraciones | Historial previo aislado en `legacy-import` inactivo, sin concesiones automáticas | Migración de datos irreversible; exige respaldo y pausa de escrituras |
+| CI | Plantilla inactiva en `infra/ci/backend.yml` | Conexión OAuth sin permiso `workflow`; CI remoto no ejecutado |
 
-## Operaciones implementadas
+## API disponible
 
-`POST auth/token/`, `POST auth/token/refresh/`, `POST auth/logout/`, `GET me/`, `GET schema/`; lectura de emisor/series/categorías; creación/listado/detalle/reemplazo de borrador; acciones `validate`, `issue` de simulación y consulta de eventos. Todas bajo `/api/v1/`. [OpenAPI actual](api/openapi.yaml).
+Identidad: `POST auth/token/`, `POST auth/token/refresh/`, `POST auth/logout/`, `GET me/`, `GET platforms/`, `GET schema/`. No necesitan contexto de plataforma.
 
-No existen aún `reconcile`, descargas XML/RIDE, entregas, ajuste de emisor por API, notas de crédito ni anulaciones. La petición `issue` solo encola simulación: `DRAFT → VALIDATED → QUEUED → SIMULATED`. El estado fiscal permanece `NOT_SENT` en todo momento. No se genera clave de acceso tributaria.
+Facturación: consulta de emisores/series/categorías; creación/listado/detalle/reemplazo de borradores; acciones `validate`, `issue` de simulación y consulta de eventos. Todas requieren plataforma y permisos. Base `/api/v1/`; ver [OpenAPI](api/openapi.yaml).
 
-## Evidencia obtenida
+`GET billing/issuers/` lista únicamente emisores concedidos. La consulta singular `billing/issuer/` exige `issuer_id` cuando hay varios emisores concedidos. Compartir RUC no permite ver los documentos de otra plataforma.
 
-- **46 pruebas aprobadas** sobre PostgreSQL real, incluida concurrencia con conexiones independientes: creación idempotente simultánea, conflicto de origen entre actores, numeración simultánea y evento único por documento.
-- Pruebas de importes/redondeo, rechazo de campos controlados por servidor, límites de edición, congelación de datos, permisos, sesión JWT/renovación/cierre y bloqueo de intentos.
-- Pruebas de fallo de publicación a la cola y recuperación del evento persistente; despacho de pendientes/enviados antiguos; procesamiento repetido sin efectos adicionales.
-- Recorrido real por HTTP con servidor Django, JWT, Redis y worker Celery: borrador, repetición idempotente, validación, cola y finalización `SIMULATED/NOT_SENT`.
-- `uv sync --locked`, Ruff, formato, `manage.py check`, migraciones desde base vacía, ausencia de migraciones pendientes y OpenAPI con `--validate --fail-on-warn` aprobados.
+El UUID de plataforma es un selector de contexto, no una credencial. Una cuenta debe tener permiso Django y permiso específico de la membresía. Desactivar plataforma, membresía o concesión bloquea los accesos correspondientes, aunque el JWT aún sea válido.
 
-La advertencia Axes W002 está silenciada con motivo explícito: no se utiliza el middleware de respuestas HTML, porque el endpoint JWT controla el bloqueo y sus errores JSON. Se probó la denegación después de cinco fallos.
+## Validación obtenida
 
-Los logs y el XML de resultados se entregan en `~/outbox/`. No se ejecutaron pruebas reales SRI, carga, restauración de backups, pasarela, rifas o web. No se ha medido cobertura porcentual ni capacidad productiva.
+- **75 pruebas aprobadas sobre PostgreSQL real.** Conservan las 46 anteriores adaptadas y añaden aislamiento de plataformas, emisores, permisos por integración, revocaciones y nueva semántica de idempotencia.
+- Pruebas de acceso cruzado a listado, detalle, auditoría, edición, validación y solicitud de simulación. Cambiar una cabecera no otorga acceso y usar una serie no concedida se rechaza.
+- Pruebas concurrentes con conexiones independientes: misma clave desde dos cuentas de una plataforma, mismo origen con claves distintas, emisión repetida y numeración compartida entre plataformas del mismo emisor.
+- Prueba de migración 0.1 → 0.2 en base temporal: conserva dos comprobantes, importes, fotografías, estados y secuenciales; preserva claves antiguas iguales de actores diferentes y permite crear un segundo emisor sin colisión de PK.
+- Recorrido HTTP real con cuenta técnica, cabecera de plataforma, Redis y worker Celery; termina en `SIMULATED/NOT_SENT`, sin emitir al SRI.
+- Django check, ausencia de migraciones pendientes, Ruff y formato aprobados; OpenAPI validado sin advertencias.
 
-## Relación con los hitos
+La advertencia Axes W002 sigue silenciada con motivo explícito: el endpoint JWT gestiona el bloqueo en JSON sin el middleware HTML. Las pruebas comprueban el bloqueo persistente después de cinco fallos.
 
-H0 conserva decisiones contables y operativas abiertas. H1 tiene base técnica local y verificación, pero falta endurecimiento/MFA para su aceptación completa. H2 tiene núcleo simulado con pruebas, pendiente de aprobación contable y reglas fiscales definitivas. H3–H6 no están terminados.
+## Límites actuales
 
-No se afirma «facturación madura» todavía. Para lograrla falta implementar y probar XML/XSD, firma, SOAP recepción/autorización/consulta, recuperación de respuestas ambiguas, RIDE, entrega privada, ajustes que correspondan y operación segura, junto a revisión contable.
+Toda emisión disponible es **SIMULATION**. El flujo es `DRAFT → VALIDATED → QUEUED → SIMULATED`, siempre con estado fiscal `NOT_SENT`. Se bloquea configuración productiva y también el uso del ambiente real SRI de pruebas hasta integrar su adaptador.
 
-## Próximo trabajo concreto
+Faltan XML/XSD, clave de acceso, firma, credenciales/certificados por emisor, recepción/autorización/consulta SRI, manejo de incertidumbre externa, RIDE, archivos privados, entrega/reenvío, ajustes fiscales, administración con MFA y operación productiva. No se ejecutaron pruebas SRI reales, carga, recuperación de respaldos ni webhooks salientes.
 
-1. Resolver D01–D05 con emisor y contador: tipo de comprobante, tratamiento tributario, reglas de cálculo, identificación, series y ajustes.
-2. Registrar ficha, XSD y catálogos oficiales exactos; preparar adaptador real aislado del simulador.
-3. Integrar biblioteca de firma compatible y SOAP en ambiente SRI de pruebas; los certificados se reciben por canal seguro externo al repositorio.
-4. Completar recuperación/conciliación, archivos privados, RIDE y correo; ejecutar T09–T19 del plan con evidencia real.
-5. Aceptar el núcleo antes de comenzar rifas, pagos y web.
+El catálogo de categorías es compartido y de solo lectura. No se ha aprobado una tarifa para rifas ni un tratamiento fiscal por RUC. No existe contabilidad general. No se considera aún «facturación madura».
 
-Publicación inicial autorizada por el usuario en [BETACRD01/Rifas-W-y-A](https://github.com/BETACRD01/Rifas-W-y-A); sin despliegue de servicios. No se generaron `.env`, certificados ni contraseñas dentro del proyecto. Los servicios de desarrollo pueden detenerse sin borrar los datos siguiendo la guía del backend.
+## Próximo bloque
+
+1. Cerrar reglas fiscales y datos por emisor con el contador.
+2. Fijar ficha/XSD/catálogos oficiales y una biblioteca de firma compatible.
+3. Integrar adaptador SRI de pruebas con credenciales aisladas por emisor y consulta/conciliación recuperable.
+4. Implementar archivos privados, RIDE y entrega; completar pruebas tributarias y operativas.
+5. Solo después, integrar rifas u otra plataforma mediante API, sin mezclar sus datos ni su código con este servicio.
+
+No hay secretos, certificados ni `.env` dentro del repositorio. Las claves y datos locales se mantienen fuera de él. La carpeta sigue en `~/Developer/Rifas-W-y-A`; conservar ese nombre histórico no impide desplegar el servicio independientemente.

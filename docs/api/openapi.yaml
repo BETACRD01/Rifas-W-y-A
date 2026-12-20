@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
-  title: Rifas W y A — API inicial
-  version: 0.1.0
+  title: Servicio independiente de facturación
+  version: 0.2.0
   description: Núcleo de facturación en SIMULACIÓN. Sin emisión real SRI, XML firmado
     ni RIDE tributario.
 paths:
@@ -87,6 +87,14 @@ paths:
     get:
       operationId: billing_documents_list
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - name: page
         required: false
         in: query
@@ -117,6 +125,14 @@ paths:
         name: Idempotency-Key
         schema:
           type: string
+        required: true
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
         required: true
       tags:
       - billing
@@ -151,6 +167,14 @@ paths:
     get:
       operationId: billing_documents_retrieve
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - in: path
         name: id
         schema:
@@ -172,6 +196,14 @@ paths:
     patch:
       operationId: billing_documents_partial_update
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - in: path
         name: id
         schema:
@@ -205,6 +237,14 @@ paths:
     get:
       operationId: billing_documents_events_list
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - in: path
         name: id
         schema:
@@ -244,6 +284,14 @@ paths:
         schema:
           type: string
         required: true
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - in: path
         name: id
         schema:
@@ -278,6 +326,14 @@ paths:
     post:
       operationId: billing_documents_validate_create
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - in: path
         name: id
         schema:
@@ -311,6 +367,19 @@ paths:
   /api/v1/billing/issuer/:
     get:
       operationId: billing_issuer_retrieve
+      parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
+      - in: query
+        name: issuer_id
+        schema:
+          type: integer
       tags:
       - billing
       security:
@@ -322,10 +391,53 @@ paths:
               schema:
                 $ref: '#/components/schemas/Issuer'
           description: ''
+  /api/v1/billing/issuers/:
+    get:
+      operationId: billing_issuers_list
+      parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - billing
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedIssuerList'
+          description: ''
   /api/v1/billing/series/:
     get:
       operationId: billing_series_list
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - name: page
         required: false
         in: query
@@ -353,6 +465,14 @@ paths:
     get:
       operationId: billing_tax_categories_list
       parameters:
+      - in: header
+        name: X-Platform-ID
+        schema:
+          type: string
+          format: uuid
+        description: Plataforma autorizada para el usuario; no concede acceso por
+          sí sola.
+        required: true
       - name: page
         required: false
         in: query
@@ -389,6 +509,33 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Me'
+          description: ''
+  /api/v1/platforms/:
+    get:
+      operationId: platforms_list
+      parameters:
+      - name: page
+        required: false
+        in: query
+        description: Un número de página dentro del conjunto de resultados paginado.
+        schema:
+          type: integer
+      - name: page_size
+        required: false
+        in: query
+        description: Número de resultados a devolver por página.
+        schema:
+          type: integer
+      tags:
+      - platforms
+      security:
+      - jwtAuth: []
+      responses:
+        '200':
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PaginatedMembershipList'
           description: ''
 components:
   schemas:
@@ -452,6 +599,13 @@ components:
         id:
           type: string
           format: uuid
+          readOnly: true
+        platform_id:
+          type: string
+          format: uuid
+          readOnly: true
+        issuer_id:
+          type: integer
           readOnly: true
         origin_reference:
           type: string
@@ -533,9 +687,11 @@ components:
       - fiscal_status
       - id
       - is_simulation
+      - issuer_id
       - issuer_snapshot
       - lines
       - origin_reference
+      - platform_id
       - sequence
       - series_id
       - stage
@@ -591,6 +747,9 @@ components:
     Issuer:
       type: object
       properties:
+        id:
+          type: integer
+          readOnly: true
         legal_name:
           type: string
           readOnly: true
@@ -607,6 +766,7 @@ components:
       required:
       - address
       - environment
+      - id
       - legal_name
       - tax_id
     Line:
@@ -672,6 +832,43 @@ components:
       - id
       - permissions
       - username
+    Membership:
+      type: object
+      properties:
+        platform_id:
+          type: string
+          format: uuid
+          readOnly: true
+        code:
+          type: string
+          readOnly: true
+        name:
+          type: string
+          readOnly: true
+        can_read:
+          type: boolean
+          readOnly: true
+        can_create:
+          type: boolean
+          readOnly: true
+        can_edit:
+          type: boolean
+          readOnly: true
+        can_validate:
+          type: boolean
+          readOnly: true
+        can_issue:
+          type: boolean
+          readOnly: true
+      required:
+      - can_create
+      - can_edit
+      - can_issue
+      - can_read
+      - can_validate
+      - code
+      - name
+      - platform_id
     PaginatedAuditList:
       type: object
       required:
@@ -718,6 +915,52 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Document'
+    PaginatedIssuerList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Issuer'
+    PaginatedMembershipList:
+      type: object
+      required:
+      - count
+      - results
+      properties:
+        count:
+          type: integer
+          example: 123
+        next:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=4
+        previous:
+          type: string
+          nullable: true
+          format: uri
+          example: http://api.example.org/accounts/?page=2
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/Membership'
     PaginatedSeriesList:
       type: object
       required:
@@ -782,6 +1025,9 @@ components:
         id:
           type: integer
           readOnly: true
+        issuer_id:
+          type: integer
+          readOnly: true
         environment:
           type: string
           readOnly: true
@@ -799,6 +1045,7 @@ components:
       - environment
       - establishment
       - id
+      - issuer_id
       - point
     StageEnum:
       enum:

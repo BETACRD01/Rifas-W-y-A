@@ -61,12 +61,16 @@ class VersionSerializer(StrictSerializer):
 
 
 class DocumentSerializer(serializers.ModelSerializer):
+    platform_id = serializers.UUIDField(read_only=True)
+    issuer_id = serializers.IntegerField(read_only=True)
     is_simulation = serializers.SerializerMethodField()
 
     class Meta:
         model = Document
         fields = [
             "id",
+            "platform_id",
+            "issuer_id",
             "origin_reference",
             "series_id",
             "environment",
@@ -97,7 +101,7 @@ class DocumentSerializer(serializers.ModelSerializer):
 class IssuerSerializer(serializers.ModelSerializer):
     class Meta:
         model = Issuer
-        fields = ["legal_name", "tax_id", "address", "environment"]
+        fields = ["id", "legal_name", "tax_id", "address", "environment"]
         read_only_fields = fields
 
 
@@ -117,7 +121,9 @@ class AuditSerializer(serializers.Serializer):
 
 
 class SeriesSerializer(serializers.ModelSerializer):
+    issuer_id = serializers.IntegerField(read_only=True)
+
     class Meta:
         model = Series
-        fields = ["id", "environment", "document_type", "establishment", "point"]
+        fields = ["id", "issuer_id", "environment", "document_type", "establishment", "point"]
         read_only_fields = fields

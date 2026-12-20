@@ -48,4 +48,5 @@ jobs:
       - run: uv run python manage.py migrate --noinput
       - run: uv run python manage.py makemigrations --check --dry-run
       - run: uv run pytest -q
+      - run: uv run python scripts/check_legacy_migration.py
       - run: uv run python manage.py spectacular --file /tmp/openapi.yaml --validate --fail-on-warn

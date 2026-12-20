@@ -7,9 +7,11 @@ from django.db.models import Q
 
 
 class Issuer(models.Model):
-    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    id = models.BigAutoField(primary_key=True)
     legal_name = models.CharField(max_length=200)
-    tax_id = models.CharField(max_length=13, validators=[RegexValidator(r"^[0-9]{13}$")])
+    tax_id = models.CharField(
+        unique=True, max_length=13, validators=[RegexValidator(r"^[0-9]{13}$")]
+    )
     address = models.CharField(max_length=300)
     environment = models.CharField(
         max_length=12,
@@ -18,7 +20,6 @@ class Issuer(models.Model):
     )
 
     class Meta:
-        constraints = [models.CheckConstraint(condition=Q(id=1), name="single_issuer")]
         default_permissions = ("view",)
 
 
@@ -67,6 +68,7 @@ class Document(models.Model):
         SIMULATED = "SIMULATED", "Simulado — sin validez tributaria"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+    platform = models.ForeignKey("platforms.Platform", on_delete=models.PROTECT)
     creator = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     issuer = models.ForeignKey(Issuer, on_delete=models.PROTECT)
     series = models.ForeignKey(Series, on_delete=models.PROTECT)
@@ -100,7 +102,7 @@ class Document(models.Model):
         ]
         constraints = [
             models.UniqueConstraint(
-                fields=["issuer", "environment", "document_type", "origin_reference"],
+                fields=["platform", "issuer", "environment", "document_type", "origin_reference"],
                 name="unique_document_origin",
             ),
             models.UniqueConstraint(
@@ -120,15 +122,18 @@ class Document(models.Model):
 
 
 class IdempotencyRecord(models.Model):
+    platform = models.ForeignKey("platforms.Platform", on_delete=models.PROTECT)
     actor = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT)
     operation = models.CharField(max_length=100)
-    key = models.CharField(max_length=100)
+    key = models.CharField(max_length=256)
     payload_hash = models.CharField(max_length=64)
     document = models.ForeignKey(Document, on_delete=models.PROTECT)
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         constraints = [
-            models.UniqueConstraint(fields=["actor", "operation", "key"], name="unique_idempotency")
+            models.UniqueConstraint(
+                fields=["platform", "operation", "key"], name="unique_idempotency"
+            )
         ]
         default_permissions = ()

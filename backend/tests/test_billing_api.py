@@ -214,6 +214,7 @@ def test_view_permission_does_not_grant_issue(actor, draft):
         Permission.objects.filter(content_type__app_label="billing", codename="view_document")
     )
     client = APIClient()
+    client.defaults["HTTP_X_PLATFORM_ID"] = str(draft["platform_id"])
     actor.refresh_from_db()
     # Django cachea permisos en instancia; nueva instancia como en autenticación JWT real.
     actor = type(actor).objects.get(pk=actor.pk)

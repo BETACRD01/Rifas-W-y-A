@@ -1,7 +1,7 @@
 [project]
-name = "rifas-wya-api"
-version = "0.1.0"
-description = "API Django y núcleo de facturación en simulación para Rifas W y A"
+name = "invoicing-service"
+version = "0.2.0"
+description = "Servicio Django independiente de facturación multiplataforma en simulación"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "Django>=5.2.8,<5.3",

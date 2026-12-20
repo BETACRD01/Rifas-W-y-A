@@ -1,5 +1,7 @@
-# Pruebas
+# Pruebas del servicio de facturación
 
-Las pruebas ejecutables actuales están en `backend/tests/`: autenticación, autorización, decimales, idempotencia, estados, recuperación del evento persistente y concurrencia real en PostgreSQL. El recorrido con HTTP y worker Celery real está en `backend/scripts/smoke_local.py`.
+Pruebas ejecutables en `backend/tests/`: identidad, permisos por plataforma, aislamiento de emisores/documentos, decimales, idempotencia, estados, eventos recuperables y concurrencia real en PostgreSQL. Estado actual: **75 pruebas aprobadas**.
 
-Ver comandos en [backend/README.md](../backend/README.md), resultados en [estado de implementación](../docs/11-estado-implementacion.md) y escenarios de la plataforma completa en [plan de pruebas](../docs/06-plan-pruebas.md). Rifas, pagos, SRI real y web todavía no tienen implementación ni pruebas ejecutadas.
+El recorrido HTTP + Redis + Celery real está en `backend/scripts/smoke_local.py`. La migración de la base anterior se verifica en una base temporal con `backend/scripts/check_legacy_migration.py`.
+
+Ver [guía del backend](../backend/README.md), [evidencias y límites](../docs/11-estado-implementacion.md) y [arquitectura vigente](../docs/12-servicio-facturacion-independiente.md). SRI real, rifas, pagos y web no están implementados ni probados en esta entrega.

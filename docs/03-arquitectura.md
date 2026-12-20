@@ -2,6 +2,8 @@
 
 > Documento de planificación original. Para saber qué está implementado, consultar [estado actual](11-estado-implementacion.md).
 
+> Decisión posterior del usuario: facturación será un servicio independiente multiplataforma/multiemisor. La arquitectura vigente está en [decisión 12](12-servicio-facturacion-independiente.md); el monolito descrito abajo queda como historial.
+
 ## Decisión inicial
 
 Monolito modular Django con Django REST Framework. PostgreSQL es la fuente de verdad; Redis y Celery gestionan trabajo asíncrono. La web React y el futuro móvil consumen `/api/v1/`. Separar la facturación por interfaz y dominio permite extraerla como servicio después si existe una necesidad operativa demostrada.

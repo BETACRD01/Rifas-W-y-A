@@ -2,13 +2,14 @@ from django.shortcuts import get_object_or_404
 from drf_spectacular.utils import OpenApiParameter, extend_schema
 from rest_framework import generics, status, viewsets
 from rest_framework.decorators import action
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import ValidationError
 from rest_framework.response import Response
 
 from audit.models import AuditEvent
+from platforms.access import authorize_platform, documents_for, issuers_for
 
 from . import services
-from .models import Document, Issuer, Series, TaxCategory
+from .models import Document, Series, TaxCategory
 from .serializers import (
     AuditSerializer,
     DocumentSerializer,
@@ -25,6 +26,16 @@ IDEMPOTENCY = OpenApiParameter(
 )
 
 
+PLATFORM = OpenApiParameter(
+    name="X-Platform-ID",
+    type={"type": "string", "format": "uuid"},
+    location=OpenApiParameter.HEADER,
+    required=True,
+    description="Plataforma autorizada para el usuario; no concede acceso por sí sola.",
+)
+
+
+@extend_schema(parameters=[PLATFORM])
 class DocumentViewSet(viewsets.GenericViewSet):
     serializer_class = DocumentSerializer
     http_method_names = ["get", "post", "patch", "head", "options"]
@@ -40,17 +51,22 @@ class DocumentViewSet(viewsets.GenericViewSet):
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
-        required = self.permission_map.get(self.action)
-        if required and not request.user.has_perm(f"billing.{required}"):
-            raise PermissionDenied("No tiene permiso para esta operación.")
+        required = self.permission_map.get(self.action, "view_document")
+        self.platform = authorize_platform(
+            request.user, request.headers.get("X-Platform-ID"), required
+        )
 
     def get_queryset(self):
-        queryset = Document.objects.all()
-        if not self.request.user.has_perm("billing.view_document"):
-            return queryset.none()
-        # Lectura global solo con permiso explícito de finanzas. Aún no hay participantes/compras.
-        for field in ("stage", "origin_reference"):
+        if getattr(self, "swagger_fake_view", False):
+            return Document.objects.none()
+        queryset = documents_for(self.platform)
+        for field in ("stage", "origin_reference", "issuer_id"):
             if value := self.request.query_params.get(field):
+                if field == "issuer_id":
+                    try:
+                        value = int(value)
+                    except ValueError as exc:
+                        raise ValidationError({"issuer_id": "Identificador inválido."}) from exc
                 queryset = queryset.filter(**{field: value})
         return queryset
 
@@ -81,6 +97,7 @@ class DocumentViewSet(viewsets.GenericViewSet):
             serializer.validated_data,
             request.headers.get("Idempotency-Key"),
             request.request_id,
+            platform_id=self.platform.pk,
         )
         return Response(DocumentSerializer(document).data, status=201 if created else 200)
 
@@ -91,7 +108,11 @@ class DocumentViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data, partial=False)
         serializer.is_valid(raise_exception=True)
         document = services.replace_draft(
-            request.user, document.pk, serializer.validated_data, request.request_id
+            request.user,
+            document.pk,
+            serializer.validated_data,
+            request.request_id,
+            platform_id=self.platform.pk,
         )
         return Response(DocumentSerializer(document).data)
 
@@ -102,7 +123,11 @@ class DocumentViewSet(viewsets.GenericViewSet):
         serializer = self.get_serializer(data=request.data)
         serializer.is_valid(raise_exception=True)
         document = services.validate_draft(
-            request.user, document.pk, serializer.validated_data["version"], request.request_id
+            request.user,
+            document.pk,
+            serializer.validated_data["version"],
+            request.request_id,
+            platform_id=self.platform.pk,
         )
         return Response(DocumentSerializer(document).data)
 
@@ -118,6 +143,7 @@ class DocumentViewSet(viewsets.GenericViewSet):
             serializer.validated_data["version"],
             request.headers.get("Idempotency-Key"),
             request.request_id,
+            platform_id=self.platform.pk,
         )
         response = Response(DocumentSerializer(document).data, status=status.HTTP_202_ACCEPTED)
         response["Location"] = f"/api/v1/billing/documents/{document.pk}/"
@@ -131,28 +157,61 @@ class DocumentViewSet(viewsets.GenericViewSet):
         return self.get_paginated_response(AuditSerializer(page, many=True).data)
 
 
-class IssuerView(generics.RetrieveAPIView):
+class PlatformReadMixin:
+    required_permission = None
+
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        self.platform = authorize_platform(
+            request.user, request.headers.get("X-Platform-ID"), self.required_permission
+        )
+
+
+@extend_schema(parameters=[PLATFORM])
+class IssuersView(PlatformReadMixin, generics.ListAPIView):
     serializer_class = IssuerSerializer
-
-    def get_object(self):
-        if not self.request.user.has_perm("billing.view_issuer"):
-            raise PermissionDenied()
-        return get_object_or_404(Issuer, pk=1)
-
-
-class TaxView(generics.ListAPIView):
-    serializer_class = TaxSerializer
+    required_permission = "view_issuer"
 
     def get_queryset(self):
-        if not self.request.user.has_perm("billing.view_taxcategory"):
-            raise PermissionDenied()
+        return issuers_for(self.platform).order_by("pk")
+
+
+@extend_schema(parameters=[PLATFORM, OpenApiParameter("issuer_id", int)])
+class IssuerView(PlatformReadMixin, generics.RetrieveAPIView):
+    serializer_class = IssuerSerializer
+    required_permission = "view_issuer"
+
+    def get_object(self):
+        queryset = issuers_for(self.platform)
+        identifier = self.request.query_params.get("issuer_id")
+        if identifier is not None:
+            try:
+                identifier = int(identifier)
+            except ValueError as exc:
+                raise ValidationError({"issuer_id": "Identificador inválido."}) from exc
+            return get_object_or_404(queryset, pk=identifier)
+        if queryset.count() != 1:
+            raise ValidationError(
+                {"issuer_id": "Consulte /billing/issuers/ y seleccione un emisor autorizado."}
+            )
+        return queryset.get()
+
+
+@extend_schema(parameters=[PLATFORM])
+class TaxView(PlatformReadMixin, generics.ListAPIView):
+    serializer_class = TaxSerializer
+    required_permission = "view_taxcategory"
+
+    def get_queryset(self):
         return TaxCategory.objects.filter(active=True).order_by("code")
 
 
-class SeriesView(generics.ListAPIView):
+@extend_schema(parameters=[PLATFORM])
+class SeriesView(PlatformReadMixin, generics.ListAPIView):
     serializer_class = SeriesSerializer
+    required_permission = "view_series"
 
     def get_queryset(self):
-        if not self.request.user.has_perm("billing.view_series"):
-            raise PermissionDenied()
-        return Series.objects.order_by("pk")
+        return Series.objects.filter(
+            issuer_id__in=issuers_for(self.platform).values("pk")
+        ).order_by("pk")
