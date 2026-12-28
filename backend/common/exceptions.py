@@ -8,12 +8,6 @@ class Conflict(APIException):
     default_detail = "La operación entra en conflicto con el estado actual."
 
 
-class NotConfigured(APIException):
-    status_code = 503
-    default_code = "not_configured"
-    default_detail = "La integración real SRI no está implementada."
-
-
 def exception_handler(exc, context):
     response = drf_exception_handler(exc, context)
     if response is not None:

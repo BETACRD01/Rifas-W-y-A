@@ -1,23 +1,19 @@
-# Servicio independiente de facturación — 0.2.0
+# Rifas W&A — backend y web
 
-API Django/DRF para integrar varias plataformas con emisores/RUC diferentes. La aplicación de rifas será un cliente posterior de este servicio. El repositorio conserva su nombre histórico; el backend actual se dedica exclusivamente a facturación.
+Proyecto de la plataforma de rifas. El motor de facturación se mantiene en [Facturacion-SRI](https://github.com/BETACRD01/Facturacion-SRI), un servicio independiente al que esta plataforma se conecta mediante API.
 
-## Disponible
+## Contenido actual
 
-- Plataforma integradora, membresías por operación y emisores autorizados por plataforma.
-- Varios RUC; posibilidad de compartir un emisor sin mezclar documentos entre plataformas.
-- JWT del servicio y contexto de plataforma obligatorio, con comprobación de permisos en API y servicios de dominio.
-- Borradores, cálculos decimales, fotografías fiscales, control de versión e idempotencia por integración.
-- Numeración transaccional por serie del emisor, evento persistente, Celery/Redis y auditoría.
-- Migración del historial previo a un espacio inactivo sin concesiones automáticas.
-- OpenAPI y pruebas sobre PostgreSQL; recorrido HTTP con worker real.
+- `backend/`: base Django/DRF de rifas con autenticación JWT, bloqueo por intentos, perfil, salud y OpenAPI. La lógica de rifas, reservas, órdenes, pagos y sorteos todavía está por implementar.
+- `frontend/`: web HTML/CSS/JavaScript de compra ficticia de boletos y un adaptador HTTP de pruebas. Puede recorrer la facturación externa en SRI_TEST y descargar PDF/XML/ZIP.
+- `docs/`: alcance, arquitectura y próximos pasos de la plataforma.
 
-**La emisión sigue siendo simulada.** No se envía al SRI ni se generan todavía XML firmado o RIDE tributario. La configuración productiva permanece bloqueada.
+El backend no contiene el antiguo motor: se retiraron sus modelos fiscales, cálculos, numeración, emisor, procesamiento y endpoints. Los datos históricos se conservaron fuera de este proyecto y no se reiniciaron secuenciales.
 
-## Empezar
+## Arranque
 
-[Guía de arranque e integración](backend/README.md). [Arquitectura independiente vigente](docs/12-servicio-facturacion-independiente.md). [Estado y evidencias](docs/11-estado-implementacion.md). [OpenAPI](docs/api/openapi.yaml).
+Backend: consultar [backend/README.md](backend/README.md). Web de pruebas: [frontend/README.md](frontend/README.md).
 
-Rifas, compras, pagos y frontend no forman parte del servicio Django y se desarrollarán después como aplicaciones consumidoras independientes. Los documentos 01–10 conservan el plan original para trazabilidad; la decisión 12 sustituye su supuesto de un backend único y un solo emisor.
+El flujo es: **web de rifas → servidor de la plataforma → API externa Facturacion-SRI → SRI de pruebas**. Las credenciales técnicas se guardan en el servidor de la plataforma. La emisión tributaria real permanece bloqueada en el servicio externo.
 
-Repositorio: [BETACRD01/Rifas-W-y-A](https://github.com/BETACRD01/Rifas-W-y-A). La plantilla de CI está inactiva en `infra/ci/` por falta de permiso OAuth `workflow`. No hay despliegue productivo ni secretos dentro del código.
+[Estado real](docs/11-estado-implementacion.md) · [Separación de proyectos](docs/12-servicio-facturacion-independiente.md) · [Integración fiscal](docs/04-facturacion.md)

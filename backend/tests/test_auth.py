@@ -77,7 +77,8 @@ def test_schema_requires_login(actor):
     client.force_authenticate(actor)
     response = client.get("/api/v1/schema/", HTTP_ACCEPT="application/vnd.oai.openapi+json")
     assert response.status_code == 200
-    assert "/api/v1/billing/documents/{id}/issue/" in response.data["paths"]
+    assert "/api/v1/me/" in response.data["paths"]
+    assert not any("billing" in path for path in response.data["paths"])
 
 
 def test_logout_cannot_revoke_another_users_refresh(actor, outsider):

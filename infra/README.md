@@ -1,5 +1,7 @@
-# Infraestructura de desarrollo
+# Infraestructura de Rifas W&A
 
-`backend/scripts/dev.py` inicia/detiene PostgreSQL y Redis aislados mediante sockets Unix privados, con datos y secretos fuera del repositorio. Ver [guía del backend](../backend/README.md). La API usa el servidor Django de desarrollo, accesible solo por loopback.
+El backend usa PostgreSQL local propio por socket privado, base `rifas_wya_app` y puerto lógico 55442. El script de desarrollo no inicia el motor fiscal ni Redis.
 
-No hay Docker/Compose, proxy HTTPS, despliegue productivo, backups automáticos ni monitoreo implementados. La configuración de producción está bloqueada en esta primera versión. La plantilla inactiva `infra/ci/backend.yml` define CI sobre PostgreSQL. La conexión OAuth actual no tiene permiso `workflow`, por lo que no se publica como workflow activo ni se ha ejecutado en GitHub. Ver [activación posterior](ci/README.md).
+La web de pruebas se sirve por loopback y consume Facturacion-SRI por HTTP. La infraestructura fiscal, los certificados, la numeración y los respaldos de comprobantes pertenecen al servicio independiente. Este repositorio no los administra.
+
+La plantilla de CI en `ci/` corresponde únicamente a esta base de rifas. No hay todavía un despliegue productivo de reservas, pagos ni sorteos.

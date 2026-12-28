@@ -1,3 +1,5 @@
+> Alcance histórico de la propuesta. La arquitectura vigente y el estado real están en los documentos 03 y 11. El motor de facturación se desarrolla fuera de este repositorio.
+
 # Seguridad y operación previstas
 
 > Documento de planificación original. Para saber qué está implementado, consultar [estado actual](11-estado-implementacion.md).

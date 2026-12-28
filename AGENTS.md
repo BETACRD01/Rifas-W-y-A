@@ -1,14 +1,13 @@
-# Instrucciones del proyecto
+# Rifas W&A — instrucciones del proyecto
 
-- Proyecto local: `~/Developer/Rifas-W-y-A`.
-- Consultar `docs/11-estado-implementacion.md` antes de interpretar documentos de planificación como funciones disponibles.
-- Prioridad vigente: servicio independiente de facturación multiplataforma y multiemisor/RUC. Leer `docs/12-servicio-facturacion-independiente.md`.
-- No añadir rifas, órdenes ni pagos al proyecto Django de `backend/`: serán consumidores separados por API. No importar sus modelos ni compartir su base.
-- Toda operación de facturación requiere identidad, membresía/permisos por plataforma y emisor autorizado. Nunca usar un UUID/cabecera como autorización implícita.
-- No simular autorización SRI como si fuera real.
-- Repositorio público: nunca escribir tokens, contraseñas, certificados ni archivos `.env` dentro del repositorio.
-- Secretos locales: `~/.config/rifas-wya/`; datos de desarrollo aislados: `~/.local/share/rifas-wya/`.
-- Archivos enviados desde el celular: `~/inbox/`. Entregables para devolver: siempre `~/outbox/`; avisar que se descargan con `outbox-pull`.
-- No subir archivos a repositorios remotos sin autorización explícita.
-- Para verificar: desde `backend/`, `uv sync --locked`, `uv run python scripts/dev.py start`, `uv run pytest`, `uv run ruff check .`, `uv run python manage.py check` y validar esquema OpenAPI.
-- Las pruebas de concurrencia requieren PostgreSQL real, nunca sustituir por SQLite.
+- Este proyecto contiene el backend de la plataforma de rifas y su página web. Estado real: `docs/11-estado-implementacion.md`.
+- El motor de facturación está exclusivamente en `~/Developer/Facturacion-SRI`, con repositorio propio. Rifas lo consume por API HTTPS desde su servidor.
+- No incorporar modelos de emisores, impuestos, comprobantes tributarios, secuenciales SRI, firma, XSD ni SOAP a este backend. No importar Django ni compartir base de datos con el motor externo.
+- La web de demostración está en `frontend/`: HTML/CSS/JavaScript y un adaptador HTTP de pruebas. No representa reservas, pagos ni sorteos reales.
+- La base Django actual conserva autenticación JWT, perfil, salud y OpenAPI. La lógica de rifas, reservas y pagos sigue pendiente; no afirmar que está implementada.
+- Repositorio tratado como público: nunca escribir tokens, contraseñas, certificados ni `.env` en el código o en GitHub. Credenciales de integración solo en archivos privados fuera del repositorio.
+- Claves locales del backend de rifas: `~/.config/rifas-wya-app/`; datos nuevos: `~/.local/share/rifas-wya-app/`; base `rifas_wya_app`, puerto lógico 55442 por socket privado.
+- Los datos y secretos anteriores de `rifas-wya` se conservan como históricos; no ejecutar migraciones de la nueva aplicación sobre la antigua base de facturación.
+- Archivos del celular: `~/inbox/`. Entregables: `~/outbox/`, disponibles con `outbox-pull`.
+- No publicar en repositorios remotos sin autorización explícita para este producto.
+- Verificar desde `backend/`: `uv sync --locked`, `uv run python scripts/dev.py start`, `uv run pytest`, `uv run ruff check . ../frontend`, `uv run python manage.py check` y OpenAPI. Usar PostgreSQL real.

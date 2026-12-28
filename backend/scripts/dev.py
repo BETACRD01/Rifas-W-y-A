@@ -7,8 +7,8 @@ import shutil
 import subprocess
 from pathlib import Path
 
-STATE = Path.home() / ".local/share/rifas-wya"
-KEYS = Path.home() / ".config/rifas-wya"
+STATE = Path.home() / ".local/share/rifas-wya-app"
+KEYS = Path.home() / ".config/rifas-wya-app"
 
 
 def command(binary):
@@ -18,7 +18,7 @@ def command(binary):
         return str(candidate)
     result = shutil.which(binary)
     if not result:
-        raise SystemExit(f"Falta {binary}. Instale PostgreSQL 17 y Redis o configure RIFAS_PG_BIN.")
+        raise SystemExit(f"Falta {binary}. Instale PostgreSQL 17 o configure RIFAS_PG_BIN.")
     return result
 
 
@@ -49,63 +49,28 @@ def start():
     status = run("pg_ctl", "-D", data, "status", check=False, capture_output=True)
     if status.returncode != 0:
         # Trust solo dentro de socket Unix en carpeta privada; no se abre TCP PostgreSQL.
-        options = f"-k '{STATE}' -p 55439 -h ''"
+        options = f"-k '{STATE}' -p 55442 -h ''"
         run("pg_ctl", "-D", data, "-l", STATE / "postgres.log", "-o", options, "start")
     existing = run(
         "psql",
         "-h",
         STATE,
         "-p",
-        "55439",
+        "55442",
         "-d",
         "postgres",
         "-At",
         "-c",
-        "SELECT 1 FROM pg_database WHERE datname='rifas_wya'",
+        "SELECT 1 FROM pg_database WHERE datname='rifas_wya_app'",
         capture_output=True,
         text=True,
     )
     if existing.stdout.strip() != "1":
-        run("createdb", "-h", STATE, "-p", "55439", "rifas_wya")
-    redis = run("redis-cli", "-s", STATE / "redis.sock", "ping", check=False, capture_output=True)
-    if redis.returncode != 0:
-        run(
-            "redis-server",
-            "--port",
-            "0",
-            "--unixsocket",
-            STATE / "redis.sock",
-            "--unixsocketperm",
-            "700",
-            "--daemonize",
-            "yes",
-            "--pidfile",
-            STATE / "redis.pid",
-            "--logfile",
-            STATE / "redis.log",
-            "--dir",
-            STATE,
-            "--save",
-            "",
-            "--appendonly",
-            "no",
-        )
-    print(
-        "Servicios aislados listos. PostgreSQL y Redis usan sockets privados, sin puertos de red."
-    )
+        run("createdb", "-h", STATE, "-p", "55442", "rifas_wya_app")
+    print("PostgreSQL de rifas listo por socket privado. No se inicia el motor de facturación.")
 
 
 def stop():
-    if (STATE / "redis.sock").exists():
-        run(
-            "redis-cli",
-            "-s",
-            STATE / "redis.sock",
-            "shutdown",
-            "nosave",
-            check=False,
-            capture_output=True,
-        )
     if (STATE / "postgres/PG_VERSION").exists():
         run("pg_ctl", "-D", STATE / "postgres", "-m", "fast", "stop", check=False)
     print("Servicios de este proyecto detenidos; datos conservados.")

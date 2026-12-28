@@ -1,7 +1,7 @@
 [project]
-name = "invoicing-service"
-version = "0.2.0"
-description = "Servicio Django independiente de facturación multiplataforma en simulación"
+name = "rifas-wya-backend"
+version = "0.1.0"
+description = "Backend de la plataforma de rifas y su web; facturación por API externa"
 requires-python = ">=3.13,<3.14"
 dependencies = [
   "Django>=5.2.8,<5.3",
@@ -9,7 +9,6 @@ dependencies = [
   "djangorestframework-simplejwt>=5.5,<5.6",
   "drf-spectacular>=0.28,<0.30",
   "psycopg[binary]>=3.2,<3.4",
-  "celery[redis]>=5.5,<5.7",
   "django-axes>=8,<9",
 ]
 

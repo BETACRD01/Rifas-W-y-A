@@ -14,7 +14,7 @@ if APP_ENV not in {"local", "test"}:
 
 def read_secret(name, filename):
     value = os.getenv(name)
-    path = Path.home() / ".config" / "rifas-wya" / filename
+    path = Path.home() / ".config" / "rifas-wya-app" / filename
     if not value and path.exists():
         value = path.read_text().strip()
     if not value or len(value) < 50:
@@ -39,10 +39,6 @@ INSTALLED_APPS = [
     "drf_spectacular",
     "axes",
     "accounts",
-    "platforms",
-    "audit",
-    "billing",
-    "outbox",
 ]
 # Sin Django Admin público en esta entrega: pendiente MFA y hardening administrativo.
 MIDDLEWARE = [
@@ -60,11 +56,11 @@ WSGI_APPLICATION = "config.wsgi.application"
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("PGDATABASE", "rifas_wya"),
+        "NAME": os.getenv("PGDATABASE", "rifas_wya_app"),
         "USER": os.getenv("PGUSER", os.getenv("USER", "postgres")),
         "PASSWORD": os.getenv("PGPASSWORD", ""),
-        "HOST": os.getenv("PGHOST", str(Path.home() / ".local/share/rifas-wya")),
-        "PORT": os.getenv("PGPORT", "55439"),
+        "HOST": os.getenv("PGHOST", str(Path.home() / ".local/share/rifas-wya-app")),
+        "PORT": os.getenv("PGPORT", "55442"),
         "CONN_MAX_AGE": 0,
     }
 }
@@ -116,26 +112,11 @@ SIMPLE_JWT = {
     "SIGNING_KEY": JWT_SIGNING_KEY,
 }
 SPECTACULAR_SETTINGS = {
-    "TITLE": "Servicio independiente de facturación",
-    "VERSION": "0.2.0",
-    "DESCRIPTION": "Núcleo de facturación en SIMULACIÓN. Sin emisión real SRI, XML firmado ni RIDE tributario.",
+    "TITLE": "Rifas W&A — API de la plataforma",
+    "VERSION": "0.1.0",
+    "DESCRIPTION": "Base de identidad de la plataforma de rifas. La facturación se integra exclusivamente mediante una API externa.",
     "SERVE_INCLUDE_SCHEMA": False,
     "SERVE_PERMISSIONS": ["rest_framework.permissions.IsAuthenticated"],
-}
-CELERY_BROKER_URL = os.getenv(
-    "CELERY_BROKER_URL",
-    f"redis+socket://{Path.home()}/.local/share/rifas-wya/redis.sock?virtual_host=0",
-)
-CELERY_TASK_IGNORE_RESULT = True
-CELERY_TASK_SERIALIZER = "json"
-CELERY_ACCEPT_CONTENT = ["json"]
-CELERY_TASK_ACKS_LATE = True
-CELERY_TASK_REJECT_ON_WORKER_LOST = True
-CELERY_WORKER_PREFETCH_MULTIPLIER = 1
-CELERY_BROKER_CONNECTION_TIMEOUT = 2
-CELERY_TASK_PUBLISH_RETRY = False
-CELERY_BEAT_SCHEDULE = {
-    "recover-outbox": {"task": "outbox.tasks.dispatch_pending", "schedule": 30.0}
 }
 SECURE_CONTENT_TYPE_NOSNIFF = True
 SESSION_COOKIE_HTTPONLY = True

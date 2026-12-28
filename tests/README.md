@@ -1,7 +1,7 @@
-# Pruebas del servicio de facturación
+# Verificación de Rifas W&A
 
-Pruebas ejecutables en `backend/tests/`: identidad, permisos por plataforma, aislamiento de emisores/documentos, decimales, idempotencia, estados, eventos recuperables y concurrencia real en PostgreSQL. Estado actual: **75 pruebas aprobadas**.
+Las pruebas ejecutables actuales de `backend/tests/` verifican identidad JWT, renovación/revocación, propiedad de sesión, bloqueo por intentos, esquema, salud y ausencia del motor fiscal en aplicaciones y rutas.
 
-El recorrido HTTP + Redis + Celery real está en `backend/scripts/smoke_local.py`. La migración de la base anterior se verifica en una base temporal con `backend/scripts/check_legacy_migration.py`.
+Las antiguas pruebas de cálculo fiscal, numeración, emisores y eventos se retiraron con el motor duplicado. Su implementación vigente se verifica en Facturacion-SRI. Se usa PostgreSQL real, sin sustituirlo por SQLite.
 
-Ver [guía del backend](../backend/README.md), [evidencias y límites](../docs/11-estado-implementacion.md) y [arquitectura vigente](../docs/12-servicio-facturacion-independiente.md). SRI real, rifas, pagos y web no están implementados ni probados en esta entrega.
+Rifas, reservas, pagos y sorteos comerciales siguen pendientes y no se presentan como funcionalidad probada.
